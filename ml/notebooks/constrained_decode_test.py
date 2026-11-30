@@ -1,6 +1,6 @@
-# ===== 约束解码（逐条，省内存）=====
-# Colab 中新建 cell，运行: exec(open('constrained_decode_test.py').read())
-# 或者直接粘贴本文件全部内容到新 cell
+# ===== Constrained Decoding (per-sample, memory-efficient) =====
+# In Colab, create a new cell and run: exec(open('constrained_decode_test.py').read())
+# Or paste the entire contents of this file into a new cell
 import torch, json, time
 
 torch.cuda.empty_cache()
@@ -8,7 +8,7 @@ torch.cuda.empty_cache()
 
 def constrained_generate_one(model, input_ids, attention_mask, positions,
                              max_new_tokens=512, beam_width=4):
-    """单条 beam search，禁止第一步生成 ]"""
+    """Single-sample beam search, prohibiting ] as the first generated token"""
     model.eval()
     with torch.no_grad():
         _, feat = model._encode(input_ids, attention_mask, positions)
@@ -40,7 +40,7 @@ def constrained_generate_one(model, input_ids, attention_mask, positions,
 
 
 error_samples = [ex for ex in diagnostic if ex.family != 'clean'][:5]
-print('逐条约束 beam search...')
+print('Per-sample constrained beam search...')
 t0 = time.time()
 for ex in error_samples:
     rec = TOKEN_CACHE[ex.model_input.fingerprint]
@@ -62,4 +62,4 @@ for ex in error_samples:
     del ids, att, pos
     torch.cuda.empty_cache()
 
-print(f'耗时: {time.time() - t0:.1f}s')
+print(f'Elapsed: {time.time() - t0:.1f}s')

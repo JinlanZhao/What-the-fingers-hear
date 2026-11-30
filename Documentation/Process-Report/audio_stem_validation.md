@@ -1,56 +1,56 @@
 # PASS WITH WARNINGS — Audio Stem Validation
 
-检查对象：`Audio/STEMs` 中 29 个 WAV；所有 WAV 与 MusicXML 均以只读方式检查，检查前后 SHA-256 未改变。
+Inspection target: 29 WAV files in `Audio/STEMs`; all WAVs and MusicXML files were inspected in read-only mode, with SHA-256 unchanged before and after inspection.
 
-## 结论
+## Conclusion
 
-- **文件数通过**：29 个 WAV，包含 25 个 score stems 和 4 个 `OTH` effects。
-- **编号通过**：采用更新后的规范，score stems 为 `01–25`，`OTH` effects 为 `26–29`；实际编号完整连续，无缺失或重复。
-- **Tuba 文件名通过**：当前文件为 `17_BRS_tb.wav`。已特别检查文件名，没有执行重命名或任何 WAV 修改；旧的 `BRS_tb__18.wav` 名称不再作为本次交付要求。
-- **格式、长度与同步通过**：29/29 均为完整可解码 WAV，不是 Git LFS pointer；全部为 48 kHz、24-bit PCM、Stereo、1,280,000 samples、26.666666667 秒。
-- **音乐时间基准通过**：144 BPM、4/4 时每拍 20,000 samples，每小节 80,000 samples，16 小节合计 1,280,000 samples。
-- **信号完整性通过**：无空文件、无损坏文件、无单轨 clipping、无 dual mono、无超过 0.001 的 DC offset。
-- **25 条 score stems 求和通过**：排除 4 条 `OTH` 后，浮点求和峰值为 **−1.8651 dBFS**，0 个 samples 达到或超过 0 dBFS。防止 clipping 所需 attenuation 为 **0 dB**；以 −1 dBFS 为 ceiling 时建议的 Max global attenuation 仍为 **0 dB**。
-- **MusicXML 映射通过**：25/25 score stems 可依 stem slug 对应 MusicXML 的 25 个 parts；4 条 `OTH` 均排除。完整 draft 见 `tracks.json`。
+- **File count passed**: 29 WAVs, comprising 25 score stems and 4 `OTH` effects.
+- **Numbering passed**: Uses the updated convention where score stems are `01–25` and `OTH` effects are `26–29`; actual numbering is complete and contiguous with no gaps or duplicates.
+- **Tuba filename passed**: The current file is `17_BRS_tb.wav`. The filename was specifically verified; no renaming or any WAV modification was performed. The old `BRS_tb__18.wav` name is no longer a requirement for this deliverable.
+- **Format, length, and sync passed**: 29/29 are fully decodable WAVs, not Git LFS pointers; all are 48 kHz, 24-bit PCM, Stereo, 1,280,000 samples, 26.666666667 seconds.
+- **Musical time base passed**: At 144 BPM, 4/4 time, each beat is 20,000 samples, each measure is 80,000 samples, and 16 measures total 1,280,000 samples.
+- **Signal integrity passed**: No empty files, no corrupted files, no single-channel clipping, no dual mono, no DC offset exceeding 0.001.
+- **25 score stems summation passed**: Excluding the 4 `OTH` tracks, the floating-point summation peak is **-1.8651 dBFS**, with 0 samples reaching or exceeding 0 dBFS. Attenuation needed to prevent clipping is **0 dB**; at a -1 dBFS ceiling, the recommended max global attenuation is still **0 dB**.
+- **MusicXML mapping passed**: 25/25 score stems can be matched to the 25 MusicXML parts by stem slug; all 4 `OTH` tracks are excluded. See `tracks.json` for the complete draft.
 
 ## Warnings
 
-没有自动检测到文件结构、格式、长度、同步或信号完整性错误。状态保留为 `PASS WITH WARNINGS`，是因为音乐内容和预期 panning 仍需人工听辨，不能由技术统计完全证明。
+No file structure, format, length, sync, or signal integrity errors were automatically detected. The status remains `PASS WITH WARNINGS` because musical content and expected panning still require human listening verification and cannot be fully proven by technical statistics alone.
 
-## Level、stereo 与静音分析
+## Level, Stereo, and Silence Analysis
 
-- 所有 29 条音频左右声道均存在可测差异；dual mono 数量为 **0**。这证明 stereo/pan 信息已写入文件，但不能自动证明 pan 位置符合预期的管弦乐座位。
-- Stereo correlation 范围约为 **−0.1894 至 0.9020**；没有接近完全相同的双声道文件。
-- 最大 L/R RMS 偏差为 `25_STR_cb.wav`：右声道比左声道高 **25.56 dB**。其他较大偏差包括 Tuba +14.35 dB、Violin 1 −12.14 dB、Violoncello +10.36 dB、Trombone 1 +10.70 dB。它们表明明显 panning，位置正确性仍需听辨。
-- 单轨最高峰值为 `19_PRC_bd.wav` 的约 **−2.15 dBFS**，仍未 clipping。
-- 全文件 −90 dBFS 静音比例较高的 score stems 包括 Horn 4（84.97%）和 Glockenspiel（65.60%）；effects 中 Crash 为 84.19%、Riser 为 79.35%。这些可能来自正常休止或稀疏效果，不能仅凭比例判为错误，应对照乐谱试听。
-- 最大测得 DC offset 约为 `0.0001364`（Bass Drum），低于脚本的 `0.001` warning threshold。
+- All 29 audio tracks have measurable differences between left and right channels; dual mono count is **0**. This proves that stereo/pan information has been written to the files, but it cannot automatically prove that pan positions match the expected orchestral seating.
+- Stereo correlation ranges from approximately **-0.1894 to 0.9020**; no files have nearly identical dual channels.
+- The largest L/R RMS deviation is `25_STR_cb.wav`: the right channel is **25.56 dB** higher than the left. Other notable deviations include Tuba +14.35 dB, Violin 1 -12.14 dB, Violoncello +10.36 dB, and Trombone 1 +10.70 dB. These indicate significant panning; positional correctness still requires listening verification.
+- The highest single-channel peak is approximately **-2.15 dBFS** from `19_PRC_bd.wav`, still not clipping.
+- Score stems with high silence ratios (below -90 dBFS across the full file) include Horn 4 (84.97%) and Glockenspiel (65.60%); among effects, Crash is 84.19% and Riser is 79.35%. These may result from normal rests or sparse effects and cannot be judged as errors based on percentage alone — they should be auditioned against the score.
+- The maximum measured DC offset is approximately `0.0001364` (Bass Drum), below the script's `0.001` warning threshold.
 
-## Score stems 与 MusicXML parts
+## Score Stems and MusicXML Parts
 
-映射基于 stem slug，而不是当前错误编号。需要注意打击乐文件顺序与 MusicXML part ID 不同：
+The mapping is based on stem slug, not the current erroneous numbering. Note that the percussion file order differs from MusicXML part IDs:
 
 - `PRC_glk` → P18 Glockenspiel
 - `PRC_sn` → P19 Snare Drum
 - `PRC_bd` → P20 Bass Drum
 - `BRS_tb` → P17 Tuba
-- 其余木管、铜管和弦乐均按名称一一对应；详见 `tracks.json`。
-- `OTH_crash`、`OTH_riser`、`OTH_room`、`OTH_stem` 不对应 MusicXML part，也没有加入 25-stem sum。
+- The remaining woodwind, brass, and string instruments correspond one-to-one by name; see `tracks.json` for details.
+- `OTH_crash`, `OTH_riser`, `OTH_room`, `OTH_stem` do not correspond to MusicXML parts and are not included in the 25-stem sum.
 
-## 仍需人工确认
+## Items Still Requiring Manual Verification
 
-自动检查可以证明文件结构、长度、同步、技术格式、信号统计和名称映射，但不能证明以下音乐内容准确性：
+Automated checks can verify file structure, length, sync, technical format, signal statistics, and name mapping, but cannot verify the following musical content accuracy:
 
-- 每条 stem 是否确实演奏对应乐器与 MusicXML 中的正确音符、休止、节奏和奏法；
-- 起音是否精确落在预期小节/拍点，尾音是否符合编曲意图；
-- 左右声道偏差是否等于最终预期的 orchestral panning；
-- Horn 4、Glockenspiel 和稀疏 effects 的长静音是否与作品内容一致；
-- 当前 `01–29` 编号与 `17_BRS_tb.wav` 命名是否与下游 Max patch、素材清单和发布文档保持一致。
+- Whether each stem actually plays the correct notes, rests, rhythms, and articulations for the corresponding instrument and MusicXML part;
+- Whether note onsets fall precisely at the expected measure/beat positions, and whether note releases match the arrangement intent;
+- Whether the left/right channel deviation equals the final expected orchestral panning;
+- Whether the extended silences in Horn 4, Glockenspiel, and sparse effects are consistent with the musical content;
+- Whether the current `01–29` numbering and `17_BRS_tb.wav` naming remain consistent with the downstream Max patch, asset manifest, and release documentation.
 
-## 复现
+## Reproduction
 
 ```bash
 python3 scripts/check_audio_stems.py
 ```
 
-脚本当前返回 exit code `0`，状态为 `PASS WITH WARNINGS`。脚本依赖 `numpy` 与 `soundfile`。
+The script currently returns exit code `0` with status `PASS WITH WARNINGS`. The script depends on `numpy` and `soundfile`.

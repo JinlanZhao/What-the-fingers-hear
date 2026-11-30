@@ -1,40 +1,40 @@
 # Voice queries and rest feedback
 
-新增行为接入现有 `camera/voice_mvp.py`，启动方式、按住录音和按钮操作不变。
-逻辑位于 `camera/voice_queries.py`，不增加第三方依赖，不修改 Max patch。
+The new behavior plugs into the existing `camera/voice_mvp.py`; the startup method, hold-to-record, and button operations remain unchanged.
+Logic resides in `camera/voice_queries.py`, adds no third-party dependencies, and does not modify the Max patch.
 
-## 语音查询
+## Voice Queries
 
-继续按住 SPACE 或 RECORD 说话，松开后处理。
+Continue holding SPACE or RECORD to speak; processing begins on release.
 
-| 问法示例 | 语音回答 |
+| Example Phrasing | Voice Response |
 |---|---|
-| “Which measure am I pointing to?” | “Your selected measure is 7.” |
-| “Where am I?” | 同上；无选中小节时请用户先指向小节。 |
-| “What instruments are available?” | 从 `data/tracks.json` 读取并朗读 25 个乐谱声部，不包含 4 个效果轨。 |
-| “Which instruments can I play?” | 同上。 |
+| "Which measure am I pointing to?" | "Your selected measure is 7." |
+| "Where am I?" | Same as above; if no measure is selected, asks the user to point at a measure first. |
+| "What instruments are available?" | Reads and speaks the 25 score parts from `data/tracks.json`, excluding the 4 effects tracks. |
+| "Which instruments can I play?" | Same as above. |
 
-查询使用录音开始时的小节快照，沿用摄像头保留最后有效选中小节的规则。
-回答后等待下一次操作，不发送播放命令、不更新播放历史。
-查询发生在澄清过程中时，原澄清问题和原播放锚点继续保留；位置回答使用新的选中小节。
-录音开始时停止音乐的既有行为保留。
+Queries use a snapshot of the measure at the time recording starts, following the camera's rule of retaining the last valid selected measure.
+After answering, the system waits for the next action without sending a playback command or updating playback history.
+When a query occurs during a clarification flow, the original clarification question and original playback anchor are preserved; the position answer uses the newly selected measure.
+The existing behavior of stopping music when recording starts is preserved.
 
-## 无音符提示
+## No-Notes Prompt
 
-针对语音解析出的 `play_stems` 命令，按 `tracks.json` 的 MusicXML part ID
-查询 `Score-prep/Score_Bars16_4-4_144bpm.musicxml`。
+For `play_stems` commands parsed from voice input, the system queries
+`Score-prep/Score_Bars16_4-4_144bpm.musicxml` using the MusicXML part IDs from `tracks.json`.
 
-- 只检查播放起始小节，默认是手指选中的小节；口令指定起点时，以指定小节为准。
-- 例如指向第 1 小节后说 “play flute one”，会听到 “Flute 1: no notes in measure 1.”，即使长笛在第 3 小节进入也会提示。
-- 多声部请求只列出在该小节休止的声部。
-- 提示结束后，原命令的声部、起止小节、OSC 参数及历史更新规则保持不变。
-- 提示期间按 STOP，仍通过原 request ID 机制取消未发送的播放请求。
-- 缺失文件时提示无法判断，不把缺失数据当作休止。没有对应乐谱的效果轨不作休止判断。
+- Only the playback starting measure is checked; by default this is the finger-selected measure. When the spoken command specifies a starting point, that measure is used instead.
+- For example, after pointing at measure 1 and saying "play flute one", you will hear "Flute 1: no notes in measure 1.", even if the flute enters in measure 3.
+- For multi-part requests, only the parts resting in that measure are listed.
+- After the prompt finishes, the original command's parts, start/end measures, OSC parameters, and history update rules remain unchanged.
+- If STOP is pressed during the prompt, the unsent playback request is still cancelled via the original request ID mechanism.
+- When the file is missing, the system reports that it cannot determine the status rather than treating missing data as a rest. Effects tracks without corresponding score data are not evaluated for rests.
 
-此提示描述乐谱中的音符／休止，不代表从 Max 读取了实时播放状态，也不判断混响尾音。
-Full Mix、实体 PLAY 和手势播放保持原有路径。
+This prompt describes notes/rests in the score and does not represent real-time playback state read from Max, nor does it evaluate reverb tails.
+Full Mix, physical PLAY, and gesture playback follow their original paths.
 
-## 验证
+## Verification
 
 ```bash
 PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m unittest discover -s camera -p test_voice_queries.py -v

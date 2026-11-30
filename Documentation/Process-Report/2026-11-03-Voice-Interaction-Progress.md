@@ -1,40 +1,40 @@
-# 2026-11-03 语音交互进展
+# 2026-11-03 Voice Interaction Progress
 
-今天把实体按钮、摄像头选中的小节、语音问答和 Max 播放串起来做了多轮实机试用。终端日志确认语音程序收到了 Teensy 发出的 RECORD、PLAY 和 STOP 事件，读取了摄像头选中的小节，并向 Max 发送了对应的 OSC。迭代重点是让用户可以自然表达，同时减少因为转写含糊或模型误解而播错声部的情况。
+Today we connected the physical buttons, camera-selected measures, voice Q&A, and Max playback for multiple rounds of on-device testing. Terminal logs confirmed that the voice program received RECORD, PLAY, and STOP events from the Teensy, read the camera-selected measure, and sent the corresponding OSC to Max. The iteration focus was letting users express themselves naturally while reducing cases where transcription ambiguity or model misinterpretation causes the wrong part to play.
 
-## 新增交互
+## New Interactions
 
-- **问位置和可选声部。** 系统可朗读当前选中的小节、前一小节或后一小节，也可以从项目的声部清单朗读可选的乐谱声部。位置取自开始录音时的选择。
-- **问声部在某小节有没有演奏。** 系统用 MusicXML 的音符和休止信息回答，例如 “Does flute one have notes in this measure?”。明确问到单个声部后，可以继续说 “Can I hear it?” 或 “Could you play that one for me?”，从刚才问到的小节播放该声部。
-- **播放前提示起始小节休止的声部。** 播放多个声部时，只播报起始小节里休止的那些声部，然后按请求的范围播放。例如第 13 小节的 Horn 3 休止，但它在第 15 小节进入，所以第 13–16 小节的播放请求仍包含 Horn 3。
-- **重播上一次播放。** “Go back to my last command” 和 “Play the last command again” 会使用本次运行中最后一条成功发送的播放指令，包括声部和小节范围。即使手指移到其他小节，重播仍使用原范围。
+- **Ask about position and available parts.** The system can read back the currently selected measure, the previous measure, or the next measure, and can also read the available score parts from the project's part list. Position is taken from the selection at the time recording starts.
+- **Ask whether a part is playing in a given measure.** The system answers using MusicXML note and rest information, e.g. "Does flute one have notes in this measure?". After explicitly asking about a single part, you can follow up with "Can I hear it?" or "Could you play that one for me?" to play that part from the measure just queried.
+- **Announce resting parts in the starting measure before playback.** When playing multiple parts, only the parts that are resting in the starting measure are announced, then playback proceeds with the requested range. For example, Horn 3 rests in measure 13 but enters in measure 15, so a playback request for measures 13–16 still includes Horn 3.
+- **Replay the last playback.** "Go back to my last command" and "Play the last command again" use the last successfully sent playback command from this session, including parts and measure range. Even if the finger has moved to another measure, replay uses the original range.
 
-## 实机日志推动的修正
+## Corrections Driven by On-Device Logs
 
-| 日志中的情况 | 当前处理 |
+| Situation in Logs | Current Handling |
 | --- | --- |
-| “Play violin from the curve measure” 被解析成 Violin 1 | 裸说有多个编号的声部时先询问。选定 Violin 2 后，按录音时冻结的小节播放。多声部请求会保留其他已点名的声部和原来的范围。 |
-| “Play flute four and horn four” 同时误报两个声部不存在 | 只报 Flute 4 不可用。用户确认后可以播放 Horn 4。 |
-| Timpani 和 Violin 3 被替换成 Bass Drum 和 Violin 2 | 核对明确点名的声部。遇到不可用声部时先播报并等待确认，确认后只发送剩余的声部。播放确认日志根据实际发送的 OSC 生成。 |
-| “Then play it” 被转写成 “They play it” 或 “Sam play it” | 有明确的上一个查询声部时，转写开头含糊会触发声部和范围的语音确认。“Oh yes” 和 “Yeah, go ahead” 等确认方式可以继续执行。测试覆盖了曾经误触发播放的否定句和闲聊转写。 |
-| “Is timpunny playing in this measure?” 和单独说 “Timpani” 得到了不准确或不相关的回答 | 无法辨认名称时说明没听清。明确识别到 Timpani 时说明这份乐谱没有定音鼓声部。军鼓和长笛的部分变形问句可以直接查谱。 |
-| 指向第 14 小节时，问前一小节却回答 14 | 现在回答 13。请求从前一小节播到下一小节且没有点名声部时，系统按 Full Mix 播放第 13–15 小节。 |
-| “Play the full mix” 沿用了上次的第 12 小节 | 普通 Full Mix 语音请求从当前选中的小节开始，指向 14 时发送第 14–16 小节。像 “On plays of full mix” 这样的含糊转写先读回范围，确认后播放。 |
+| "Play violin from the curve measure" was parsed as Violin 1 | When a bare name matches a part with multiple numbered variants, ask first. After Violin 2 is selected, playback uses the measure frozen at recording time. Multi-part requests preserve other explicitly named parts and the original range. |
+| "Play flute four and horn four" incorrectly reported both parts as nonexistent | Only report Flute 4 as unavailable. After user confirmation, Horn 4 can be played. |
+| Timpani and Violin 3 were substituted with Bass Drum and Violin 2 | Verify explicitly named parts. When an unavailable part is encountered, announce it and wait for confirmation; after confirmation, send only the remaining parts. The playback confirmation log is generated based on the actually sent OSC. |
+| "Then play it" was transcribed as "They play it" or "Sam play it" | When there is a clear previous query part, an ambiguous transcription opening triggers voice confirmation of part and range. Confirmation phrases like "Oh yes" and "Yeah, go ahead" allow execution to proceed. Tests cover negative sentences and casual transcriptions that previously triggered playback incorrectly. |
+| "Is timpunny playing in this measure?" and saying "Timpani" alone got inaccurate or irrelevant answers | When the name cannot be recognized, state that it was not understood. When Timpani is clearly recognized, explain that this score does not have a timpani part. Partially garbled queries for snare drum and flute can still look up the score directly. |
+| Pointing at measure 14, asking about the previous measure returned 14 | Now returns 13. When requesting playback from the previous measure to the next measure without naming a part, the system plays measures 13–15 as Full Mix. |
+| "Play the full mix" kept using measure 12 from the last request | Normal Full Mix voice requests start from the currently selected measure; when pointing at 14, measures 14–16 are sent. Ambiguous transcriptions like "On plays of full mix" first read back the range, then play after confirmation. |
 
-## 验证和下一轮实机测试
+## Verification and Next Round of On-Device Testing
 
-143 项自动测试通过，其中 44 项覆盖语音问答和交互，61 项覆盖规则解析，22 项覆盖控制器，16 项覆盖 OSC 命令。针对日志中的原句，测试检查了回复内容、是否等待确认，以及最终发出的 OSC 声部和范围。测试以转写文本驱动控制器，实际用户的语音识别率仍待测量。
+143 automated tests pass, of which 44 cover voice Q&A and interactions, 61 cover rule parsing, 22 cover the controller, and 16 cover OSC commands. For the original phrases from the logs, tests check reply content, whether confirmation is awaited, and the final OSC parts and range sent. Tests drive the controller with transcription text; actual user speech recognition accuracy remains to be measured.
 
-实机日志还记录了两种不同的运行现象。macOS 的 Input Monitoring 提示涉及键盘监听，日志里的 Teensy 按钮事件仍有收到。另一次 RECORD 在系统处理上一轮时被忽略，后续应在实机测试中记录这一情况，特别是用户在语音回复期间尝试开始下一轮时。
+On-device logs also recorded two different runtime phenomena. The macOS Input Monitoring prompt involves keyboard monitoring; Teensy button events in the logs were still received. In another case, a RECORD was ignored while the system was processing the previous round; this should be noted during on-device testing going forward, especially when a user tries to start the next round during a voice response.
 
-下一轮用不同用户在实际麦克风和按钮上完成相同任务，由用户自行组织说法。记录第一次是否完成、是否需要确认或重说、最终声部和范围是否正确，以及从松开 RECORD 到反馈的时间。对照转写文本和最终 OSC，可以区分识别错误、意图解析错误和播放错误。
+The next round will have different users complete the same tasks on the actual microphone and buttons, phrasing things in their own words. Record whether the task was completed on the first try, whether confirmation or rephrasing was needed, whether the final parts and range were correct, and the time from releasing RECORD to feedback. Comparing transcription text against the final OSC can distinguish recognition errors, intent parsing errors, and playback errors.
 
-### 本机启动
+### Local Startup
 
-摄像头程序在单独的终端运行。在项目目录启动语音程序。以下串口和麦克风编号来自本次测试设备。
+The camera program runs in a separate terminal. Start the voice program from the project directory. The serial port and microphone numbers below are from this test setup.
 
 ```bash
 .venv/bin/python -B camera/voice_mvp.py --serial /dev/cu.usbmodem154611801 --device 5
 ```
 
-实现和验证入口见 [voice_mvp.py](../../camera/voice_mvp.py)、[voice_parser.py](../../camera/voice_parser.py)、[voice_queries.py](../../camera/voice_queries.py) 和 [test_voice_queries.py](../../camera/test_voice_queries.py)。基础问答和休止提示见 [Voice Queries and Rest Feedback](Voice-Queries-and-Rest-Feedback.md)。
+Implementation and verification entry points are at [voice_mvp.py](../../camera/voice_mvp.py), [voice_parser.py](../../camera/voice_parser.py), [voice_queries.py](../../camera/voice_queries.py), and [test_voice_queries.py](../../camera/test_voice_queries.py). Basic Q&A and rest prompts are described in [Voice Queries and Rest Feedback](Voice-Queries-and-Rest-Feedback.md).

@@ -1,5 +1,5 @@
-# ===== 分类头准确率检查 =====
-# 看 9 个头在诊断集上预测得准不准，决定是否值得做 heads-to-operations
+# ===== Classification Head Accuracy Check =====
+# Check how accurately the 9 heads predict on the diagnostic set, to decide whether heads-to-operations is worthwhile
 import torch
 from collections import Counter
 
@@ -43,7 +43,7 @@ with torch.no_grad():
 
         del ids, att, pos, op_in, outputs
 
-print(f'诊断集错误样本: {len(error_examples)} 条')
+print(f'Diagnostic set error samples: {len(error_examples)} items')
 print(f'{"field":12s} {"correct":>7s} {"total":>7s} {"accuracy":>8s}')
 print('-' * 40)
 overall_correct = 0
@@ -60,8 +60,8 @@ print('-' * 40)
 print(f'{"overall":12s} {overall_correct:7d} {overall_total:7d} {overall_correct/overall_total:8.1%}')
 print()
 
-# 按 family 分组看
-print('按错误类型分组:')
+# Group by family
+print('Grouped by error type:')
 family_correct = Counter()
 family_total = Counter()
 for ex in error_examples:
