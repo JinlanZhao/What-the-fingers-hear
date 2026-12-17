@@ -41,32 +41,15 @@ __pycache__/
 # Audio stems
 Audio/
 
-# ML: all internal artifacts
-ml/data/
-ml/dataset/
-ml/dataset
-ml/colab_upload/
-ml/experiments/
-ml/.api-state/
-ml/reports/
-ml/archive/
-ml/docs/
-ml/models/
-ml/scripts/
-ml/demo/
-ml/src/
-ml/*.py
-ml/*.md
-ml/*.ipynb
-
-# Only allow ml/notebooks/ and ml/README.md through
-# (negate after broad ignore)
-!ml/README.md
-!ml/__init__.py
-!ml/notebooks/
-!ml/notebooks/*.py
-!ml/notebooks/*.ipynb
-!ml/notebooks/README.md
+# Local research and development
+/ml/
+/score/
+/third_party/
+/.agents/
+/output/
+/camera/.runtime_cache/
+/camera/calibration/
+/camera/reports/
 
 # References (third-party papers)
 References/

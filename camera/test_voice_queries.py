@@ -49,6 +49,120 @@ class QueryTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertIsNone(answer_query(text, 7))
 
+    def test_current_measure_inventory_excludes_resting_parts(self):
+        expected = ("In measure 1, these parts have notes: Bass Drum, Snare Drum, "
+                    "Violin 1, Violin 2, Viola, Cello, Double Bass.")
+        for text in ["What instruments are in this measure?",
+                     "What instruments are playing in this measure?",
+                     "Tell me the instruments in the current measure",
+                     "Can you tell me which instruments are in the selected bar?",
+                     "Which parts have notes here?",
+                     "What instruments can I choose in this measure?"]:
+            with self.subTest(text=text):
+                self.assertEqual(answer_query(text, 1), expected)
+
+    def test_measure_inventory_changes_with_selection(self):
+        answer = answer_query("What instruments are in this measure?", 13)
+        self.assertIn("In measure 13", answer)
+        self.assertIn("Flute 1", answer)
+        self.assertIn("Horn 1", answer)
+        self.assertNotIn("Horn 4", answer)
+        self.assertNotIn("Glockenspiel", answer)
+
+    def test_resting_inventory_uses_only_resting_parts(self):
+        expected = ("In measure 13, these parts rest: Horn 2, Horn 3, Horn 4, "
+                    "Trumpet 2, Glockenspiel.")
+        for text in ["Which instruments are not playing in this measure?",
+                     "Which instruments aren't playing in this measure?",
+                     "Which parts don't play in this bar?",
+                     "Which instruments are resting here?",
+                     "Which instruments rest in the current measure?",
+                     "Which parts have no notes in the selected bar?",
+                     "Which instruments are silent here?",
+                     "List the instruments without notes in this measure"]:
+            with self.subTest(text=text):
+                self.assertEqual(answer_query(text, 13), expected)
+        self.assertEqual(answer_query("Which instruments are not playing in measure thirteen?", 1),
+                         expected)
+
+    def test_not_resting_is_the_positive_inventory(self):
+        self.assertEqual(answer_query("Which instruments are not resting in this measure?", 13),
+                         answer_query("Which instruments are playing in this measure?", 13))
+
+    def test_resting_inventory_requires_selection_and_score(self):
+        text = "Which instruments are resting in this measure?"
+        self.assertEqual(answer_query(text, None), voice_queries._NO_MEASURE)
+        with patch.object(voice_queries.ET, "parse", side_effect=FileNotFoundError):
+            self.assertEqual(answer_query(text, 13), voice_queries._UNKNOWN_ACTIVITY)
+
+    def test_single_part_rest_queries_return_score_facts(self):
+        for text in ["Is horn four resting here?", "Is horn four not playing in this measure?",
+                     "Isn't horn four playing in this measure?",
+                     "Does horn four have no notes in this measure?"]:
+            with self.subTest(text=text):
+                self.assertEqual(answer_query(text, 13), "Horn 4 rests in measure 13.")
+        self.assertEqual(answer_query("Is flute one resting here?", 13),
+                         "Flute 1 plays in measure 13.")
+
+    def test_measure_inventory_requires_selection(self):
+        self.assertEqual(answer_query("What instruments are in this measure?", None),
+                         voice_queries._NO_MEASURE)
+
+    def test_explicit_measure_inventory_uses_requested_number(self):
+        for number in ("13", "thirteen"):
+            self.assertEqual(
+                answer_query(f"What instruments are playing in measure {number}?", 1),
+                answer_query("What instruments are in this measure?", 13))
+
+    def test_measure_inventory_rejects_out_of_range_measure(self):
+        self.assertEqual(answer_query("What instruments are in measure 17?", 1),
+                         "This score has measures 1 through 16.")
+
+    def test_measure_inventory_does_not_invent_activity_when_score_is_missing(self):
+        with patch.object(voice_queries.ET, "parse", side_effect=FileNotFoundError):
+            self.assertEqual(answer_query("What instruments are in this measure?", 1),
+                             voice_queries._UNKNOWN_ACTIVITY)
+
+    def test_measure_inventory_distinguishes_rest_from_missing_measure(self):
+        track = {"slug": "01_WW_fl1", "role": "score",
+                 "musicxml_part_name": "Flute 1", "musicxml_part_id": "P1"}
+        for content, expected in [
+            ('<measure number="1"><note><rest/></note></measure>',
+             "No instruments have notes in measure 1."),
+            ('<measure number="2"><note><rest/></note></measure>',
+             voice_queries._UNKNOWN_ACTIVITY),
+        ]:
+            part = voice_queries.ET.fromstring(f'<part id="P1">{content}</part>')
+            with self.subTest(content=content), \
+                 patch.object(voice_queries, "_score_tracks", return_value=[track]), \
+                 patch.object(voice_queries, "_score_parts", return_value={"P1": part}):
+                self.assertEqual(answer_query("What instruments are in this measure?", 1),
+                                 expected)
+                rest_expected = (voice_queries._UNKNOWN_ACTIVITY if "number=\"2\"" in content
+                                 else "In measure 1, these parts rest: Flute 1.")
+                self.assertEqual(answer_query("Which instruments are resting here?", 1),
+                                 rest_expected)
+
+    def test_partial_metadata_is_reported_separately_from_active_parts(self):
+        tracks = [
+            {"slug": "01_WW_fl1", "musicxml_part_name": "Flute 1", "musicxml_part_id": "P1"},
+            {"slug": "02_WW_fl2", "musicxml_part_name": "Flute 2", "musicxml_part_id": "P2"},
+        ]
+        part = voice_queries.ET.fromstring(
+            '<part id="P1"><measure number="1"><note><pitch><step>C</step>'
+            '<octave>4</octave></pitch></note></measure></part>')
+        with patch.object(voice_queries, "_score_tracks", return_value=tracks), \
+             patch.object(voice_queries, "_score_parts", return_value={"P1": part}):
+            self.assertEqual(answer_query("What instruments are in this measure?", 1),
+                             "In measure 1, these parts have notes: Flute 1. "
+                             "Activity is unavailable for: Flute 2.")
+            self.assertEqual(answer_query("Which parts are resting here?", 1),
+                             "The parts I could check have notes in measure 1. "
+                             "Activity is unavailable for: Flute 2.")
+            with patch.object(voice_queries, "_score_tracks", return_value=tracks[:1]):
+                self.assertEqual(answer_query("Which parts are resting here?", 1),
+                                 "No instruments rest in measure 1.")
+
     def test_instrument_activity_comes_from_the_selected_measure(self):
         self.assertEqual(answer_query("Is horn four playing in this measure?", 13),
                          "Horn 4 rests in measure 13.")
@@ -86,6 +200,70 @@ class QueryTests(unittest.TestCase):
         with patch.object(voice_queries, "TRACKS_PATH") as path:
             path.read_text.side_effect = FileNotFoundError
             self.assertIn("can't read", answer_query("What instruments are available?", 7))
+
+
+class InstrumentMeasureTests(unittest.TestCase):
+    FLUTE_ANSWER = "Flute 1 plays in measures 3, 4, 9, 10, 11, 12, 13, 14, 15, 16."
+
+    def test_question_variants_return_all_sounding_measures(self):
+        for text in ["When does flute one play?", "When is flute one playing?",
+                     "Which measures does flute one play in?",
+                     "In which bars does the flute one play?",
+                     "What measures is flute one playing in?",
+                     "Tell me which measures flute one plays in",
+                     "Can you tell me when flute one plays?",
+                     "Could you tell me which bars flute one has notes in?"]:
+            with self.subTest(text=text):
+                self.assertEqual(answer_query(text, None), self.FLUTE_ANSWER)
+
+    def test_schedule_is_independent_of_current_selection(self):
+        for anchor in (None, 1, 13, 16):
+            with self.subTest(anchor=anchor):
+                self.assertEqual(voice_queries.query_response("When does flute one play?", anchor),
+                                 (self.FLUTE_ANSWER, None))
+
+    def test_numbered_parts_and_percussion_use_real_score(self):
+        self.assertEqual(answer_query("When does French horn four play?", None),
+                         "Horn 4 plays in measures 2, 3.")
+        self.assertEqual(answer_query("Which measures does glockenspiel play in?", 1),
+                         "Glockenspiel plays in measures 3, 4, 11, 12.")
+        self.assertEqual(answer_query("When does snare drum play?", None),
+                         "Snare Drum plays in measures " + ", ".join(map(str, range(1, 17))) + ".")
+
+    def test_family_question_lists_each_numbered_part(self):
+        expected = self.FLUTE_ANSWER + " " + self.FLUTE_ANSWER.replace("Flute 1", "Flute 2")
+        for text in ("When does flute play?", "When do flutes play?"):
+            self.assertEqual(answer_query(text, None), expected)
+
+    def test_unknown_instrument_does_not_become_a_playback_request(self):
+        self.assertEqual(answer_query("When does timpani play?", None),
+                         "There is no timpani part in this score.")
+        self.assertEqual(answer_query("When does flute four play?", None),
+                         "I couldn't find flute four in the score.")
+        self.assertEqual(answer_query("When does timpunny play?", None),
+                         "I didn't recognize the instrument name. Please ask again.")
+
+    def test_missing_score_is_not_a_silent_part(self):
+        with patch.object(voice_queries.ET, "parse", side_effect=FileNotFoundError):
+            self.assertEqual(answer_query("When does flute one play?", None),
+                             voice_queries._UNKNOWN_ACTIVITY)
+
+    def test_missing_measures_are_separate_from_rests(self):
+        track = {"slug": "01_WW_fl1", "musicxml_part_name": "Flute 1", "musicxml_part_id": "P1"}
+        measures = ''.join(f'<measure number="{m}"><note><rest/></note></measure>'
+                           for m in range(1, 17))
+        for xml, expected in [
+            (measures, "Flute 1 has no notes in measures 1 through 16."),
+            (measures.replace('<measure number="5"><note><rest/></note></measure>', ''),
+             "Flute 1 has no notes in the measures I could check. "
+             "Activity is unavailable for Flute 1 in measures 5."),
+            ('', "I can't determine which measures Flute 1 plays in."),
+        ]:
+            with self.subTest(xml=xml), \
+                 patch.object(voice_queries, "_score_tracks", return_value=[track]), \
+                 patch.object(voice_queries, "_score_parts", return_value={
+                     "P1": voice_queries.ET.fromstring(f'<part id="P1">{xml}</part>')}):
+                self.assertEqual(answer_query("When does flute one play?", None), expected)
 
 
 class RestFeedbackTests(unittest.TestCase):
@@ -173,6 +351,54 @@ class ControllerQueryTests(unittest.TestCase):
         parse.assert_not_called()
         self.ctrl._client.send_message.assert_not_called()
         self.assertEqual(self.ctrl._pending, pending)
+
+    def test_measure_inventory_uses_live_query_anchor_without_playback(self):
+        pending = {"anchor": 13, "question": "Flute one, flute two, or both?"}
+        self.ctrl._pending = pending
+        with patch("voice_mvp._speak") as speak, \
+             patch("voice_mvp._llm_parse") as parse, \
+             patch("voice_mvp._dispatch") as dispatch:
+            self.run_request("What instruments are playing in this measure?",
+                             anchor=13, query_anchor=1)
+        speak.assert_called_once_with(
+            "In measure 1, these parts have notes: Bass Drum, Snare Drum, "
+            "Violin 1, Violin 2, Viola, Cello, Double Bass.")
+        parse.assert_not_called()
+        dispatch.assert_not_called()
+        self.ctrl._client.send_message.assert_not_called()
+        self.assertEqual(self.ctrl._pending, pending)
+
+    def test_resting_inventory_is_read_only_during_playback_clarification(self):
+        pending = {"anchor": 1, "question": "Flute one, flute two, or both?"}
+        self.ctrl._pending = pending
+        with patch("voice_mvp._speak") as speak, \
+             patch("voice_mvp._llm_parse") as parse, \
+             patch("voice_mvp._dispatch") as dispatch:
+            self.run_request("Which instruments are not playing in this measure?",
+                             anchor=1, query_anchor=13)
+        speak.assert_called_once_with(
+            "In measure 13, these parts rest: Horn 2, Horn 3, Horn 4, "
+            "Trumpet 2, Glockenspiel.")
+        parse.assert_not_called()
+        dispatch.assert_not_called()
+        self.ctrl._client.send_message.assert_not_called()
+        self.assertEqual(self.ctrl._pending, pending)
+
+    def test_instrument_schedule_bypasses_playback_and_current_measure(self):
+        pending = {"anchor": 1, "question": "Flute one, flute two, or both?"}
+        self.ctrl._pending = pending
+        with patch("voice_mvp._speak") as speak, \
+             patch("voice_mvp._llm_parse") as parse, \
+             patch("voice_mvp._dispatch") as dispatch:
+            self.run_request("Which measures does flute one play in?",
+                             anchor=1, query_anchor=13)
+        speak.assert_called_once_with(InstrumentMeasureTests.FLUTE_ANSWER)
+        parse.assert_not_called()
+        dispatch.assert_not_called()
+        self.ctrl._client.send_message.assert_not_called()
+        self.assertEqual(self.ctrl._pending, pending)
+        self.assertEqual(self.ctrl._last_start, 4)
+        self.assertIsNone(self.ctrl._queried_part)
 
     def test_logged_trombone_request_waits_and_preserves_other_parts(self):
         text = "Play bassoon one, bassoon two, horn one, horn three, horn four, and trombone"

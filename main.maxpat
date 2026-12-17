@@ -4,12 +4,12 @@
         "appversion": {
             "major": 9,
             "minor": 1,
-            "revision": 5,
+            "revision": 1,
             "architecture": "x64",
             "modernui": 1
         },
         "classnamespace": "box",
-        "rect": [ 34.0, 93.0, 1536.0, 953.0 ],
+        "rect": [ 34.0, 96.0, 1660.0, 987.0 ],
         "boxes": [
             {
                 "box": {
@@ -2105,14 +2105,6 @@
             "obj-81": [ "vst~", "vst~", 0 ],
             "obj-84": [ "Mix[1]", "MIx", 0 ],
             "obj-8::obj-7": [ "live.gain~[26]", "live.gain~", 0 ],
-            "parameterbanks": {
-                "0": {
-                    "index": 0,
-                    "name": "",
-                    "parameters": [ "-", "-", "-", "-", "-", "-", "-", "-" ],
-                    "buttons": [ "-", "-", "-", "-", "-", "-", "-", "-" ]
-                }
-            },
             "parameter_overrides": {
                 "obj-102::obj-7": {
                     "parameter_longname": "live.gain~[47]"

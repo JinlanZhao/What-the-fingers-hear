@@ -11,7 +11,8 @@ ROOT = Path(__file__).parent.parent
 TRACKS_PATH = ROOT / "data" / "tracks.json"
 SCORE_PATH = ROOT / "Score-prep" / "Score_Bars16_4-4_144bpm.musicxml"
 _ACTIVITY_QUESTION = re.compile(
-    r"(?:(?:is|are|does|do|it['’]s) |(?=a |the ))(?:a |the )?(.+?) (?:playing|play|have notes) "
+    r"(?:(?:is|are|does|do|isn['’]t|aren['’]t|doesn['’]t|don['’]t|it['’]s) |(?=a |the ))"
+    r"(?:a |the )?(.+?) (?:not )?(?:playing|play|have (?:no )?notes|resting|silent) "
     r"(?:here|(?:in |at )?this(?: (?:measure|bar))?|"
     r"(?:in |at )?the (?:current|selected) (?:measure|bar)|is (?:measure|bar))"
 )
@@ -61,21 +62,43 @@ def _measure_has_notes(part: ET.Element | None, measure: int) -> bool | None:
     return None
 
 
-def _answer_activity(instrument: str, measure: int | None) -> tuple[str, str | None]:
-    if instrument == "timpani":
-        return "There is no timpani part in this score.", None
+def _answer_measure_instruments(measure: int | None, *, resting: bool = False) -> str:
     if measure is None:
-        return _NO_MEASURE, None
+        return _NO_MEASURE
+    if not 1 <= measure <= 16:
+        return "This score has measures 1 through 16."
     try:
-        tracks = {t["slug"].rsplit("_", 1)[-1]: t for t in _score_tracks()}
+        tracks = _score_tracks()
         parts = _score_parts()
+        matching, unknown = [], []
+        for track in tracks:
+            has_notes = _measure_has_notes(parts.get(track["musicxml_part_id"]), measure)
+            if has_notes is None:
+                unknown.append(_name(track))
+            elif has_notes == (not resting):
+                matching.append(_name(track))
     except (OSError, ValueError, KeyError, ET.ParseError):
-        return _UNKNOWN_ACTIVITY, None
+        return _UNKNOWN_ACTIVITY
+    if not tracks or len(unknown) == len(tracks):
+        return _UNKNOWN_ACTIVITY
+    action = "rest" if resting else "have notes"
+    if matching:
+        answer = f"In measure {measure}, these parts {action}: " + ", ".join(matching) + "."
+    elif unknown:
+        known_action = "have notes" if resting else "rest"
+        answer = f"The parts I could check {known_action} in measure {measure}."
+    else:
+        answer = f"No instruments {action} in measure {measure}."
+    if unknown:
+        answer += " Activity is unavailable for: " + ", ".join(unknown) + "."
+    return answer
 
+
+def _select_instrument_tracks(instrument: str, tracks: dict) -> tuple[list[dict], str | None]:
     selected = []
     known_name = False
     for alias, prefix, numbered in _INSTRUMENTS:
-        if instrument == alias:
+        if instrument == alias or (numbered and instrument == alias + "s"):
             known_name = True
             selected = [t for tid, t in tracks.items() if
                         tid == prefix or (numbered and re.fullmatch(prefix + r"\d+", tid))]
@@ -89,8 +112,24 @@ def _answer_activity(instrument: str, measure: int | None) -> tuple[str, str | N
                 break
     if not selected:
         if known_name:
-            return f"I couldn't find {instrument} in the score.", None
-        return "I didn't recognize the instrument name. Please ask again.", None
+            return [], f"I couldn't find {instrument} in the score."
+        return [], "I didn't recognize the instrument name. Please ask again."
+    return selected, None
+
+
+def _answer_activity(instrument: str, measure: int | None) -> tuple[str, str | None]:
+    if instrument == "timpani":
+        return "There is no timpani part in this score.", None
+    if measure is None:
+        return _NO_MEASURE, None
+    try:
+        tracks = {t["slug"].rsplit("_", 1)[-1]: t for t in _score_tracks()}
+        parts = _score_parts()
+    except (OSError, ValueError, KeyError, ET.ParseError):
+        return _UNKNOWN_ACTIVITY, None
+    selected, error = _select_instrument_tracks(instrument, tracks)
+    if error:
+        return error, None
 
     answers = []
     track_id = None
@@ -106,9 +145,75 @@ def _answer_activity(instrument: str, measure: int | None) -> tuple[str, str | N
     return " ".join(answers), track_id
 
 
+def _answer_instrument_measures(instrument: str) -> str:
+    if instrument == "timpani":
+        return "There is no timpani part in this score."
+    try:
+        tracks = {t["slug"].rsplit("_", 1)[-1]: t for t in _score_tracks()}
+        parts = _score_parts()
+    except (OSError, ValueError, KeyError, ET.ParseError):
+        return _UNKNOWN_ACTIVITY
+    selected, error = _select_instrument_tracks(instrument, tracks)
+    if error:
+        return error
+    answers = []
+    for track in selected:
+        name = _name(track)
+        part = parts.get(track["musicxml_part_id"])
+        sounding, unknown = [], []
+        for measure in range(1, 17):
+            active = _measure_has_notes(part, measure)
+            if active is True:
+                sounding.append(measure)
+            elif active is None:
+                unknown.append(measure)
+        if len(unknown) == 16:
+            answers.append(f"I can't determine which measures {name} plays in.")
+            continue
+        if sounding:
+            answers.append(f"{name} plays in measures " + ", ".join(map(str, sounding)) + ".")
+        elif unknown:
+            answers.append(f"{name} has no notes in the measures I could check.")
+        else:
+            answers.append(f"{name} has no notes in measures 1 through 16.")
+        if unknown:
+            answers.append(f"Activity is unavailable for {name} in measures "
+                           + ", ".join(map(str, unknown)) + ".")
+    return " ".join(answers)
+
+
 def query_response(text: str, measure: int | None) -> tuple[str | None, str | None]:
     """Answer a score question and identify its part when it names just one."""
     text = " ".join(text.lower().strip(" .,!?").split())
+    question = re.sub(r"^(?:tell me |(?:can|could) you (?:tell me )?)", "", text)
+    for pattern in (
+        r"when (?:does|do|will|is|are) (?:the )?(.+?) (?:play|playing|have notes)",
+        r"when (?:the )?(.+?) (?:plays|play|has notes|have notes)",
+        r"(?:in )?(?:which|what) (?:measures|bars) (?:(?:does|do|is|are|will) )?"
+        r"(?:the )?(.+?) (?:play|plays|playing|have notes|has notes)(?: in)?",
+    ):
+        schedule = re.fullmatch(pattern, question)
+        if schedule:
+            # A whole-score list does not select one measure for "play it".
+            return _answer_instrument_measures(schedule[1]), None
+    is_inventory = (
+        re.match(r"(?:what|which)\b", text)
+        or re.match(r"(?:list|show me|tell me|(?:can|could) you (?:list|tell me))\b", text)
+    ) and re.search(r"\b(instruments|parts)\b", text)
+    # Resolve measure-scoped lists before generic position/transport questions.
+    if is_inventory:
+        resting = bool(re.search(
+            r"\b(?:(?:not|aren['’]t|isn['’]t) playing|"
+            r"(?:do not|does not|don['’]t|doesn['’]t) (?:play|have (?:any )?notes)|"
+            r"(?:have|has) no notes|without (?:any )?notes|rests?|resting|silent)\b", text))
+        if re.search(r"\b(?:not|aren['’]t|isn['’]t|don['’]t|doesn['’]t) (?:rest|resting|silent)\b", text):
+            resting = False
+        numbered = re.search(r"\b(?:measure|bar) (\d+|[a-z]+)\b", text)
+        number = _to_int(numbered[1]) if numbered else None
+        if number is not None:
+            return _answer_measure_instruments(number, resting=resting), None
+        if re.search(r"\b(?:this|current|selected) (?:measure|bar)\b|\bhere\b", text):
+            return _answer_measure_instruments(measure, resting=resting), None
     if text == "timpani":
         return "There is no timpani part in this score.", None
     activity = _ACTIVITY_QUESTION.fullmatch(text)
@@ -141,10 +246,6 @@ def query_response(text: str, measure: int | None) -> tuple[str | None, str | No
             return _NO_MEASURE, None
         return f"Your selected measure is {measure}.", None
 
-    is_inventory = (
-        re.match(r"(?:what|which)\b", text)
-        or re.match(r"(?:list|show me|tell me|(?:can|could) you (?:list|tell me))\b", text)
-    ) and re.search(r"\b(instruments|parts)\b", text)
     if is_inventory:
         try:
             names = [_name(t) for t in _score_tracks()]

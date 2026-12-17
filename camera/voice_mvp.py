@@ -637,7 +637,7 @@ def run(initial_anchor: int | None, model_name: str,
 
     print(f"Loading Whisper '{model_name}' model …")
     import whisper
-    model = whisper.load_model(model_name)
+    model = whisper.load_model(model_name, download_root=str(ROOT / "ml" / "models" / "whisper"))
     client = SimpleUDPClient(OSC_HOST, OSC_PORT)
 
     ctrl = Controller(initial_anchor, model, client, device=device)
