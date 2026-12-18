@@ -45,7 +45,6 @@ Audio/
 /ml/
 /score/
 /third_party/
-/.agents/
 /output/
 /camera/.runtime_cache/
 /camera/calibration/
@@ -55,7 +54,6 @@ Audio/
 References/
 
 # Build artifacts
-.codex-build/
 .presentation-build/
 .chart-data-*/
 node_modules/
@@ -74,9 +72,6 @@ Documentation/Paper-Drafts/
 
 # Cleanup reports (auto-generated)
 Documentation/Process-Report/2026-11-15-Project-Cleanup/
-
-# Local workspace settings
-.claude/
 
 # Correction examples (experiment artifacts)
 correction_examples_*/
@@ -97,10 +92,6 @@ demo/Wizard-of-oz/
 
 # Project index (auto-generated)
 PROJECT_INDEX.md
-
-# Local project instructions
-AGENTS.md
-CLAUDE.md
 
 # Score prep source files (keep only text-based)
 Score-prep/*.dorico
