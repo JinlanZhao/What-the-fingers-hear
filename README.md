@@ -28,7 +28,11 @@ Choose the camera and keep the markers visible until alignment locks.
 
 ## Status and limitations
 
-[On-device tests](Documentation/Process-Report/2026-11-03-Voice-Interaction-Progress.md) connected button events, measure selection, and OSC playback commands. Speech recognition accuracy remains unmeasured. RECORD can be ignored while a previous request is processing. See the [process reports](Documentation/Process-Report/) for details.
+The camera program still contains the earlier fist and open-palm gesture controls. The buttons are the intended controls.
+
+[On-device tests](Documentation/Process-Report/2026-11-03-Voice-Interaction-Progress.md) covered buttons, measure selection, and OSC commands. Speech recognition accuracy remains unmeasured. RECORD may be ignored during processing.
+
+Some voice-query tests need the MusicXML score, which is not included in this repository. See the [process reports](Documentation/Process-Report/).
 
 ## Credits
 
