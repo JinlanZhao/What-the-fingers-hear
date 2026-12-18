@@ -1,12 +1,12 @@
 # Braille Score — Interaction Decisions and Voice Architecture
 
 **Updated:** October 12, 2026 (America/New_York)  
-**Basis:** The design discussion in this conversation, the existing Design Review, and the current playback/camera progress reports.  
+**Basis:** The decisions in Section 1, the Design Review, and the current playback/camera progress reports.<br>
 **Status:** Specification for the next prototype. Design choices below are not evidence of completed implementation or measured performance.
 
 ## 1. Decision register
 
-The following records the user's decisions and requirements from the discussion.
+This section records the agreed design requirements.
 
 | ID | Decision / requirement |
 |---|---|
@@ -251,7 +251,7 @@ An intelligible but incorrect ASR transcript can still produce a valid wrong sel
 
 | Component | Candidate / discussion | Current status |
 |---|---|---|
-| ASR | Parakeet TDT 0.6B v3 through community `parakeet-mlx` for Apple Silicon. Its documented language set includes English, not Chinese. | Candidate; not installed/tested on the user's Mac in this conversation. Supported input language must match the chosen ASR. |
+| ASR | Parakeet TDT 0.6B v3 through community `parakeet-mlx` for Apple Silicon. Its documented language set includes English, not Chinese. | Candidate; not installed/tested on the target Mac. Supported input language must match the chosen ASR. |
 | ASR alternative | Whisper/`mlx-whisper`; multilingual Whisper can be considered if Chinese input is needed. | Discussed, not final selection. |
 | LLM Parser | Single LLM layer: one call outputs both a structured command and a feedback text string. Development model: GPT-4o-mini via OpenAI API (JSON Schema output guaranteed). Deployment model: Qwen2.5:7b via local Ollama. Model swap requires no prompt changes. See D27–D29. | Development model selected. Prompt and output schema design pending. |
 | Dedicated NLU | Rasa DIET for Intent classification and Entity extraction, requiring domain examples/labels. | Discussed alternative; not the starting approach for free phrasing/self-correction. |
@@ -273,7 +273,7 @@ Include these intervals in the waiting time when applicable:
 - Python validation/controller and OSC/Max/audio-device startup.
 - TTS startup and spoken pre-announcement duration if playback waits for it.
 
-Earlier conversational planning estimates were about **1–4 seconds after submission without pre-announcement** and **3–8 seconds with a full pre-announcement**. These are not measurements. The subsequent measure-only decision shortens the proposed announcement; its actual duration and total latency still require testing.
+Initial estimates were about **1–4 seconds after submission without pre-announcement** and **3–8 seconds with a full pre-announcement**. These are not measurements. The subsequent measure-only decision shortens the proposed announcement; its actual duration and total latency still require testing.
 
 An additional 1–2 seconds for automatic Endpointing was an illustrative configuration, not an adopted setting. RECORD avoids that automatic post-speech wait, though the user still controls when to submit. The earlier 50–200 ms button-to-audio figure was an engineering target, not verified performance.
 
@@ -291,7 +291,7 @@ Progress-report facts:
 - The verified Python OSC path uses localhost port 7400 and `/bar N` / `/stop`. `/bar N` calculates `17 - N` measures to reach the end of measure 16.
 - The gesture implementation sends an internal `/stop` before `/bar N` to retrigger playback at the updated position.
 - The reported gestures are Closed_Fist for play and Open_Palm for stop. Gesture commands currently depend on LOCKED registration; the new Global STOP must remain usable independently.
-- Full mix/bar-selection wiring changes were explained in this conversation but their running result was not verified here. Existing OSC reception in Max does not prove the full new voice interface exists.
+- The proposed Full mix/bar-selection wiring changes remain unverified. Existing OSC reception in Max does not prove the full new voice interface exists.
 
 Current Part IDs from the Phase 2 report:
 
@@ -357,12 +357,11 @@ Earlier project decisions also rejected the active IR finger marker and a person
 
 ## 15. Sources and review scope
 
-- The user/assistant discussion in this conversation, especially the explicit choices recorded in Section 1.
 - `Braille-Score-Design-Review.md` for the earlier Wizard of Oz findings and physical-button proposal.
 - `Max-Playback-Report-phase1.md`, `Max-Playback-Report-phase2(1).md`, and `Gesture-OSC-Integration-Report.md` for existing playback and OSC/camera behavior.
 - The older `README.md` is a proposal source; where it conflicts with later reports or explicit user decisions, the later material governs this specification.
 
-Primary documentation consulted during the discussion:
+Primary documentation:
 
 - [Parakeet model card](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)
 - [parakeet-mlx](https://github.com/senstella/parakeet-mlx)
@@ -374,4 +373,4 @@ Primary documentation consulted during the discussion:
 - [TypeSafe/Jev limitations](https://docs.typesafe.ai/model-jaggedness/jev-1.13)
 - [Cycling '74 sfplay~ reference](https://docs.cycling74.com/reference/sfplay~/)
 
-No ASR, LLM, TTS, button latency, or complete voice-to-Max execution was benchmarked on the user's Mac in this conversation. This document records what was decided, what is an implementation default, and what still needs to be built/tested.
+No ASR, LLM, TTS, button latency, or complete voice-to-Max execution was benchmarked on the target Mac. This document records what was decided, what is an implementation default, and what still needs to be built/tested.

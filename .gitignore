@@ -63,7 +63,7 @@ node_modules/
 # Outputs (presentation builds, video edits)
 outputs/
 
-# Coordination (internal Claude↔Codex tooling)
+# Internal task coordination
 coordination/
 
 # Research study
@@ -75,7 +75,7 @@ Documentation/Paper-Drafts/
 # Cleanup reports (auto-generated)
 Documentation/Process-Report/2026-11-15-Project-Cleanup/
 
-# Claude Code internal
+# Local workspace settings
 .claude/
 
 # Correction examples (experiment artifacts)
@@ -98,7 +98,7 @@ demo/Wizard-of-oz/
 # Project index (auto-generated)
 PROJECT_INDEX.md
 
-# Agent config files (internal)
+# Local project instructions
 AGENTS.md
 CLAUDE.md
 
