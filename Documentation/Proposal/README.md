@@ -1,5 +1,7 @@
 # Touch-Anchored, Multimodal Playback for Braille Sheet Music
 
+> **Early proposal, superseded.** The current prototype tracks the bare fingertip and does not use an infrared marker.
+
 *A feasibility prototype proposal*
 
 Jinlan Zhao · Berklee College of Music
